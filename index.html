@@ -1242,7 +1242,7 @@ function bigSub(k){
 const evLine=e=>`<div class="hv"><span class="tm">${e.a?esc(e.a):'giorno'}</span><span class="kd k-${e.kind}">${LAB[e.kind]}</span><span class="tx ${e.kind!=='cal'?'w':''}">${esc(e.t)}</span></div>`;
 SCR.home={
   title:SCR.prods.title,
-  acts:()=>`<button class="ib" data-act="calNew" aria-label="Nuovo evento in calendario">${CALADD_IC}</button><button class="ib" data-act="docs" aria-label="Documenti">${DOC_IC}</button><button class="ib" data-act="homeReload" aria-label="Aggiorna">${IC.sync}</button><button class="ib" data-act="settings" aria-label="Impostazioni">${IC.gear}</button>`,
+  acts:()=>`<button class="ib" data-act="calNew" aria-label="Nuovo evento in calendario">${CALADD_IC}</button><button class="ib" data-act="homeReload" aria-label="Aggiorna">${IC.sync}</button><button class="ib" data-act="settings" aria-label="Impostazioni">${IC.gear}</button>`,
   body(){
     if(!S.homeFresh){S.homeFresh=1;setTimeout(()=>loadHome(false),0)}
     if(!S.team&&!S.teamLoading&&!S.teamErr)setTimeout(()=>loadTeam(false),0);
