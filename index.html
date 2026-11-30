@@ -380,6 +380,28 @@ body{font-size:15px}
 .lnk{color:inherit;text-align:left;padding:0;font:inherit}
 .chips.wrap{overflow:visible}
 .seg.top{margin-top:2px}.seg.sub button{font-size:15px;min-height:34px}
+
+/* nuovo evento calendario */
+.cf{display:flex;flex-direction:column;gap:12px}
+.cf-pv{background:#000;border:2px dashed var(--brand);padding:10px 12px}
+.cf-t{font-family:ui-monospace,Menlo,monospace;font-size:15px;color:#fff;word-break:break-word;line-height:1.35}
+.cf-t i{font-style:normal;color:var(--brand)}.cf-t u{text-decoration:none;color:#7d95ff}
+.cf-ok{color:#4cc184;font-size:12.5px;margin-top:5px;display:block}.cf-no{color:#e8a93b;font-size:12.5px;margin-top:5px;display:block}
+.cf-lab{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:5px;gap:8px}.cf-lab b{color:var(--fg)}
+.cf-dd{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 14px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:16px;text-align:left}
+.cf-dd.open{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.cf-ph{color:var(--muted)}
+.cf-menu{border:1px solid var(--brand);border-top:0;max-height:300px;overflow-y:auto;background:var(--bg)}
+.cf-o{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;font-size:15px;text-align:left}
+.cf-o small{color:var(--muted);font-size:12px}.cf-o.on{background:var(--brand);color:#000;font-weight:600}.cf-o.on small{color:#000}
+.cf-code{font-family:ui-monospace,Menlo,monospace;font-weight:600}
+.cf-k{display:inline-block;font-family:var(--f-display);font-size:15px;letter-spacing:.05em;padding:1px 7px 0;background:var(--brand);color:#000;transform:skewX(-12deg);margin-right:4px}
+.cf-srch{padding:8px;border-top:1px solid var(--line)}.cf-srch input{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:10px;font:inherit;font-size:16px}
+.cf-empty{padding:12px 14px;color:var(--muted);font-size:13px}
+.cf-in{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:11px 12px;font:inherit;font-size:16px;min-height:46px}
+.cf-when{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px}.cf-when label{min-width:0}
+.cf-chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}.cf-chk input{width:20px;height:20px;accent-color:var(--brand)}
+.cf-rec{display:flex;gap:6px;flex-wrap:wrap}.cf-rec button{border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:8px 10px;font:inherit;font-size:13px}
 </style>
 </head>
 <body>
@@ -1220,7 +1242,7 @@ function bigSub(k){
 const evLine=e=>`<div class="hv"><span class="tm">${e.a?esc(e.a):'giorno'}</span><span class="kd k-${e.kind}">${LAB[e.kind]}</span><span class="tx ${e.kind!=='cal'?'w':''}">${esc(e.t)}</span></div>`;
 SCR.home={
   title:SCR.prods.title,
-  acts:()=>`<button class="ib" data-act="docs" aria-label="Documenti">${DOC_IC}</button><button class="ib" data-act="homeReload" aria-label="Aggiorna">${IC.sync}</button><button class="ib" data-act="settings" aria-label="Impostazioni">${IC.gear}</button>`,
+  acts:()=>`<button class="ib" data-act="calNew" aria-label="Nuovo evento in calendario">${CALADD_IC}</button><button class="ib" data-act="docs" aria-label="Documenti">${DOC_IC}</button><button class="ib" data-act="homeReload" aria-label="Aggiorna">${IC.sync}</button><button class="ib" data-act="settings" aria-label="Impostazioni">${IC.gear}</button>`,
   body(){
     if(!S.homeFresh){S.homeFresh=1;setTimeout(()=>loadHome(false),0)}
     if(!S.team&&!S.teamLoading&&!S.teamErr)setTimeout(()=>loadTeam(false),0);
@@ -1568,6 +1590,115 @@ Object.assign(ACT,{
   docs:()=>go({v:'docs'})
 });
 document.addEventListener('input',e=>{if(e.target.id==='pjQ'){S.pjQ=e.target.value;renderBody()}});
+
+const CALADD_IC='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
+/* ---------- Nuovo evento nel calendario (vademecum codici) – comune computer/telefono ---------- */
+const CALDEF={tipi:[{c:'BIL',l:'Billable',d:'progetto venduto',chi:'cliente',obbl:true},{c:'COM',l:'Commerciale',d:'da vendere',chi:'prospect',obbl:true},{c:'BRIEF',l:'Interno',d:'Brief, non billable',chi:'processo',obbl:false},{c:'VIDENS',l:'Videns',d:'podcast',chi:'',obbl:false},{c:'FOR',l:'Formazione',d:'corsi, webinar',chi:'',obbl:false},{c:'OOO',l:'Fuori ufficio',d:'permessi, visite',chi:'',obbl:false}],
+  lavori:[['STR','Strategia','BIL COM BRIEF'],['CRE','Creatività','BIL COM BRIEF'],['PM','Project management','BIL COM BRIEF VIDENS'],['PRE','Pre-produzione','BIL COM BRIEF VIDENS'],['PROD','Produzione','BIL COM BRIEF VIDENS'],['POST','Post-produzione','BIL COM BRIEF VIDENS'],['GRAF','Grafica','BIL COM BRIEF VIDENS'],['SOC','Social','BIL COM BRIEF VIDENS'],['DIG','Digital','BIL COM BRIEF'],['DIS','Discovery','COM'],['AMM','Attività amministrative','COM BRIEF'],['HR','Attività HR','BRIEF'],['COO','Coordinamento / assegnazioni','BRIEF'],['STUDIO','Studio di posa Brief','BRIEF'],['Flussi','Calendari e flussi interni','BRIEF']].map(r=>({c:r[0],l:r[1],per:r[2].split(' ')})),
+  clienti:[],prospect:[],processi:[],recenti:[]};
+S.calCodes=null;S.cal1=null;S.calOpen='';S.calQ='';S.calBusy=false;
+try{const c=JSON.parse(localStorage.getItem('rf-calcodes')||'null');if(c)S.calCodes=c}catch(_){}
+const calC=()=>S.calCodes||CALDEF;
+function calReset(date){S.cal1={tipo:'',lavoro:'',chi:'',spec:'',date:date||TODAY,start:'09:00',end:'10:00',allDay:false,note:''};S.calOpen='tipo';S.calQ=''}
+const calPz=s=>String(s||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+function calTipo(){return calC().tipi.find(t=>t.c===S.cal1.tipo)||null}
+function calLavori(){const t=S.cal1.tipo;return calC().lavori.filter(l=>l.per.includes(t))}
+/* titolo + controlli, uguali a quelli dello script */
+function calTitle(){
+  const e=S.cal1,t=calTipo(),chi=calPz(e.chi),spec=calPz(e.spec),chk=[];let parts=[],ok=true;
+  if(!t)return{title:'',chk:[['Scegli la tipologia',false]],ok:false};
+  if(t.c==='FOR'||t.c==='OOO'){parts=[t.c,spec];chk.push(['Codice singolo '+t.c,true],[spec?'Descrizione presente':'Scrivi cosa (es. '+(t.c==='FOR'?'Webinar…':'Visita medica')+')',!!spec]);ok=!!spec}
+  else{
+    const l=calLavori().find(x=>x.c===e.lavoro);
+    chk.push([l?'Codice '+t.c+'_'+l.c:'Scegli che lavoro stai facendo',!!l]);ok=!!l;
+    if(t.c==='VIDENS')parts=[t.c+'_'+(l?l.c:'…'),spec||chi];
+    else{
+      parts=[t.c+'_'+(l?l.c:'…'),chi||(t.obbl?'':'x'),spec];
+      if(t.obbl){chk.push([chi?(t.c==='BIL'?'Billable con cliente':'Commerciale con prospect'):(t.c==='BIL'?'Billable richiede un cliente':'Commerciale richiede il prospect'),!!chi]);ok=ok&&!!chi}
+    }
+  }
+  chk.push(['Separatore “_” e un solo codice',true]);
+  if(!e.allDay&&e.end<=e.start){chk.push(['L’orario di fine è prima dell’inizio',false]);ok=false}
+  return{title:parts.filter(Boolean).join('_'),chk,ok};
+}
+function calTitleHTML(){
+  const {title}=calTitle();if(!title)return '<span style="opacity:.5">TIPO_LAVORO_Cliente_specifica</span>';
+  const p=title.split('_'),t=S.cal1.tipo,n=(t==='FOR'||t==='OOO')?1:2;
+  return `<i>${esc(p.slice(0,n).join('_'))}</i>${p.length>n?'_<u>'+esc(p[n])+'</u>':''}${p.length>n+1?'_'+esc(p.slice(n+1).join('_')):''}`;
+}
+function calChiList(){
+  const t=calTipo();if(!t||!t.chi)return[];
+  const C=calC(),q=S.calQ.trim().toLowerCase();
+  let l=t.chi==='cliente'?C.clienti.filter(x=>!x.chiuso).map(x=>x.n):t.chi==='prospect'?C.prospect:C.processi;
+  if(q)l=l.filter(n=>n.toLowerCase().includes(q));
+  return l.slice(0,40);
+}
+const CAL_CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+/* il modulo (stesso markup su computer e telefono; compact = telefono) */
+function calFormHTML(compact){
+  const e=S.cal1,t=calTipo(),C=calC(),{chk,ok}=calTitle();
+  const L=calLavori(),lav=L.find(x=>x.c===e.lavoro);
+  const dd=(key,label,num,val,hint,body)=>`<div class="cf-f"><div class="cf-lab"><span><b>${num}</b> · ${label}</span>${hint?`<span>${hint}</span>`:''}</div>
+    <button type="button" class="cf-dd ${S.calOpen===key?'open':''}" data-calopen="${key}" aria-expanded="${S.calOpen===key}">${val||'<span class="cf-ph">Scegli…</span>'}${CAL_CHEV}</button>${S.calOpen===key?`<div class="cf-menu">${body}</div>`:''}</div>`;
+  const tipoVal=t?`<span><span class="cf-k">${t.c}</span> ${esc(t.l)}</span>`:'';
+  const tipoBody=C.tipi.map(x=>`<button type="button" class="cf-o ${x.c===e.tipo?'on':''}" data-caltipo="${x.c}"><span><b class="cf-code">${x.c}</b> ${esc(x.l)}</span><small>${esc(x.d)}</small></button>`).join('');
+  const lavBody=L.map(x=>`<button type="button" class="cf-o ${x.c===e.lavoro?'on':''}" data-callav="${x.c}"><span>${esc(x.l)}</span><small class="cf-code">${e.tipo}_${x.c}</small></button>`).join('');
+  const chiL=calChiList(),q=S.calQ.trim();
+  const chiBody=`<div class="cf-srch"><input type="search" id="calQ" value="${esc(S.calQ)}" placeholder="Cerca o scrivi un nome nuovo" autocomplete="off"></div>`+
+    chiL.map(n=>`<button type="button" class="cf-o ${n===e.chi?'on':''}" data-calchi="${esc(n)}"><span>${esc(n)}</span></button>`).join('')+
+    (q&&!chiL.some(n=>n.toLowerCase()===q.toLowerCase())?`<button type="button" class="cf-o" data-calchi="${esc(q)}"><span>Usa “${esc(q)}”</span><small>nuovo</small></button>`:'')+
+    (!chiL.length&&!q?`<div class="cf-empty">${t&&t.chi==='cliente'?'Nessun cliente nei progetti: scrivilo qui sopra':'Nessun nome in elenco: scrivilo qui sopra'}</div>`:'');
+  const chiLabel=t?(t.chi==='cliente'?'Per quale cliente?':t.chi==='prospect'?'Per quale prospect?':t.chi==='processo'?'Per quale processo?':''):'';
+  const rec=(C.recenti||[]).filter(r=>calC().tipi.some(x=>x.c===r.tipo)).slice(0,compact?4:6);
+  return `<div class="cf ${compact?'compact':''}">
+   <div class="cf-pv"><div class="cf-t">${calTitleHTML()}</div>${compact?`<div class="${ok?'cf-ok':'cf-no'}">${ok?'✓ Formato corretto per il foglio ore':'• '+esc((chk.find(c=>!c[1])||['…'])[0])}</div>`:''}</div>
+   ${rec.length&&!e.tipo?`<div class="cf-f"><div class="cf-lab"><span>Usati di recente</span></div><div class="cf-rec">${rec.map((r,i)=>`<button type="button" data-calrec="${i}"><b class="cf-code">${esc(r.tipo+(r.lavoro?'_'+r.lavoro:''))}</b>${r.chi?' · '+esc(r.chi):''}</button>`).join('')}</div></div>`:''}
+   ${dd('tipo','Perché lo stai facendo?','1',tipoVal,compact?'':'livello 1',tipoBody)}
+   ${t&&t.c!=='FOR'&&t.c!=='OOO'?dd('lav','Che lavoro?','2',lav?`<span>${esc(lav.l)} <small class="cf-code">${t.c}_${lav.c}</small></span>`:'',compact?'':'livello 2',lavBody):''}
+   ${t&&t.chi?dd('chi',chiLabel,'3',e.chi?esc(e.chi):'',t.obbl?'obbligatorio':'facoltativo',chiBody):''}
+   ${t?`<label class="cf-f"><div class="cf-lab"><span><b>${t.chi?'4':(t.c==='VIDENS'?'3':'2')}</b> · ${t.c==='FOR'||t.c==='OOO'?'Cosa?':'Specifica'}</span><span>${t.c==='FOR'||t.c==='OOO'?'obbligatorio':'facoltativa'}</span></div><input class="cf-in" id="calSpec" value="${esc(e.spec)}" placeholder="${t.c==='VIDENS'?'es. Puntata 66':t.c==='OOO'?'es. Visita medica':t.c==='FOR'?'es. Webinar programmi AI':'es. Montaggio versione 30″'}" autocomplete="off"></label>
+   <div class="cf-when"><label><span class="cf-lab"><span>Giorno</span></span><input class="cf-in" type="date" id="calDate" value="${esc(e.date)}"></label>${e.allDay?'':`<label><span class="cf-lab"><span>Dalle</span></span><input class="cf-in" type="time" id="calStart" value="${esc(e.start)}" step="900"></label><label><span class="cf-lab"><span>Alle</span></span><input class="cf-in" type="time" id="calEnd" value="${esc(e.end)}" step="900"></label>`}</div>
+   <label class="cf-chk"><input type="checkbox" id="calAll" ${e.allDay?'checked':''}> Tutto il giorno</label>`:''}
+   ${compact?'':`<div class="cf-checks">${chk.map(c=>`<span class="${c[1]?'cf-ok':'cf-no'}">${c[1]?'✓':'•'} ${esc(c[0])}</span>`).join('')}</div>`}
+  </div>`;
+}
+/* eventi del modulo: dopo ogni modifica si richiama redraw() */
+function calHandleClick(t,redraw){
+  const o=t.closest('[data-calopen]');if(o){S.calOpen=S.calOpen===o.dataset.calopen?'':o.dataset.calopen;S.calQ='';redraw();if(S.calOpen==='chi')setTimeout(()=>{const q=document.getElementById('calQ');q&&q.focus()},30);return true}
+  const ti=t.closest('[data-caltipo]');if(ti){const v=ti.dataset.caltipo;if(S.cal1.tipo!==v){S.cal1.tipo=v;S.cal1.chi='';if(!calLavori().some(l=>l.c===S.cal1.lavoro))S.cal1.lavoro=''}
+    S.calOpen=(v==='FOR'||v==='OOO')?'':(S.cal1.lavoro?(calTipo().chi&&!S.cal1.chi?'chi':''):'lav');redraw();if(!S.calOpen)setTimeout(()=>{const s=document.getElementById('calSpec');s&&s.focus()},30);return true}
+  const lv=t.closest('[data-callav]');if(lv){S.cal1.lavoro=lv.dataset.callav;S.calOpen=calTipo().chi&&!S.cal1.chi?'chi':'';S.calQ='';redraw();return true}
+  const ch=t.closest('[data-calchi]');if(ch){S.cal1.chi=ch.dataset.calchi;S.calOpen='';S.calQ='';redraw();setTimeout(()=>{const s=document.getElementById('calSpec');s&&s.focus()},30);return true}
+  const rc=t.closest('[data-calrec]');if(rc){const r=(calC().recenti||[])[+rc.dataset.calrec];if(r){Object.assign(S.cal1,{tipo:r.tipo,lavoro:r.lavoro||'',chi:r.chi||''});S.calOpen=''}redraw();return true}
+  return false;
+}
+function calHandleInput(t,redrawPreview,redraw){
+  if(t.id==='calQ'){S.calQ=t.value;redraw(true);return true}
+  const m={calSpec:'spec',calDate:'date',calStart:'start',calEnd:'end'}[t.id];
+  if(m){S.cal1[m]=t.value;if(m==='start'&&S.cal1.end<=t.value){const [h,mm]=t.value.split(':').map(Number);S.cal1.end=String(Math.min(23,h+1)).padStart(2,'0')+':'+String(mm).padStart(2,'0');const en=document.getElementById('calEnd');if(en)en.value=S.cal1.end}redrawPreview();return true}
+  if(t.id==='calAll'){S.cal1.allDay=t.checked;redraw();return true}
+  return false;
+}
+function calPayload(){const e=S.cal1;return JSON.stringify({tipo:e.tipo,lavoro:e.lavoro,chi:calPz(e.chi),spec:calPz(e.spec),date:e.date,start:e.start,end:e.end,allDay:e.allDay,note:e.note})}
+
+/* Nuovo evento (telefono) */
+SHEETS.calNew=()=>`<h3>Nuovo evento</h3><div class="sub">Si salva nel tuo Google Calendar, con il codice del vademecum</div><div id="calBox">${calFormHTML(true)}</div>
+  <button class="btn primary" style="width:100%;margin-top:16px;min-height:52px" data-act="calSave" ${S.calBusy?'disabled':''}>${S.calBusy?'Salvo…':'Aggiungi al calendario'}</button>`;
+function calRedraw(keep){const b=document.getElementById('calBox');if(!b)return;b.innerHTML=calFormHTML(true);
+  if(keep){const q=document.getElementById('calQ');if(q){q.focus();const n=q.value.length;q.setSelectionRange(n,n)}}}
+function calRedrawPv(){const b=document.querySelector('#calBox .cf-pv');if(!b)return;const d=document.createElement('div');d.innerHTML=calFormHTML(true);b.innerHTML=d.querySelector('.cf-pv').innerHTML}
+function calLoadCodes(){api('getCalCodes').then(c=>{if(typeof c==='string')c=JSON.parse(c);if(c&&c.tipi){S.calCodes=c;try{localStorage.setItem('rf-calcodes',JSON.stringify(c))}catch(_){}if(R().sheet&&R().sheet.t==='calNew')calRedraw()}}).catch(()=>{})}
+Object.assign(ACT,{
+  calNew:()=>{calReset();openSheet({t:'calNew'});calLoadCodes()},
+  calSave:b=>{const r=calTitle();if(!r.ok){snack((r.chk.find(c=>!c[1])||['Completa i campi'])[0]);return}
+    S.calBusy=true;b.disabled=true;b.textContent='Salvo…';
+    api('addMyEvent',calPayload()).then(x=>{if(typeof x==='string')x=JSON.parse(x);S.calBusy=false;closeSheet();snack('Aggiunto in calendario: '+(x&&x.title||r.title));
+      if(typeof loadHome==='function')setTimeout(()=>loadHome(true),600)})
+     .catch(err=>{S.calBusy=false;b.disabled=false;b.textContent='Aggiungi al calendario';snack(err&&err.message?err.message:'Non salvato, riprova')})}
+});
+document.addEventListener('click',e=>{if(!e.target.closest('#calBox'))return;if(calHandleClick(e.target,calRedraw)){e.preventDefault();e.stopPropagation()}},true);
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#calBox'))calHandleInput(e.target,calRedrawPv,calRedraw)});
+document.addEventListener('change',e=>{if(e.target.id==='calAll')calHandleInput(e.target,calRedrawPv,calRedraw)});
 
 function showSetup(err){
   $('#app').hidden=true;const el=$('#setup');el.hidden=false;
