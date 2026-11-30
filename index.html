@@ -1242,18 +1242,20 @@ function bigSub(k){
 const evLine=e=>`<div class="hv"><span class="tm">${e.a?esc(e.a):'giorno'}</span><span class="kd k-${e.kind}">${LAB[e.kind]}</span><span class="tx ${e.kind!=='cal'?'w':''}">${esc(e.t)}</span></div>`;
 SCR.home={
   title:SCR.prods.title,
-  acts:()=>`<button class="ib" data-act="calNew" aria-label="Nuovo evento in calendario">${CALADD_IC}</button><button class="ib" data-act="homeReload" aria-label="Aggiorna">${IC.sync}</button><button class="ib" data-act="settings" aria-label="Impostazioni">${IC.gear}</button>`,
+  acts:()=>`<button class="ib" data-act="homeReload" aria-label="Aggiorna">${IC.sync}</button><button class="ib" data-act="settings" aria-label="Impostazioni">${IC.gear}</button>`,
   body(){
     if(!S.homeFresh){S.homeFresh=1;setTimeout(()=>loadHome(false),0)}
     if(!S.team&&!S.teamLoading&&!S.teamErr)setTimeout(()=>loadTeam(false),0);
     const nm=myName();
     let h=`<div class="hm-top"><h2>Ciao${nm?' '+esc(nm):''}</h2><span>${esc(fmtLongP.format(parse(TODAY)))}</span></div>`;
+    if(!S.calCodesFresh){S.calCodesFresh=1;setTimeout(calLoadCodes,0)}
+    h+=`<div class="cal-home">${calCardHTML()}</div>`;
     const td=todoList().filter(x=>!x.done);
     h+=`<div class="hm-todo"><div class="hd"><b>Da fare · ${td.length}</b><button data-go="todos">Vedi tutti →</button></div>${td.slice(0,3).map(x=>`<div class="r"><button class="cb" data-act="todo" data-id="${esc(x.id)}" aria-label="Fatto"></button><span ${x.prod?`data-go="prod" data-id="${x.prod}"`:''}>${esc(x.t)}${x.s?` <small>· ${esc(x.s.split(' · ')[0])}</small>`:''}</span></div>`).join('')||'<div class="r"><span>Niente da fare. 👌</span></div>'}</div>`;
     let days='',n=0;
     for(let i=0;i<14&&n<5;i++){const d=addD(TODAY,i),ev=dayEvents(d);if(!ev.length&&i>1)continue;n++;
       const lab=i===0?'Oggi':i===1?'Domani':cap(fmtWDP.format(parse(d)).split(' ')[0]);
-      days+=`<div class="hm-day"><div class="dl"><b class="${i===0?'y':''}">${esc(lab)}</b><small>${esc(fmtWDP.format(parse(d)))}</small></div><div class="evs">${ev.map(evLine).join('')||'<span class="mu">Niente in programma</span>'}</div></div>`}
+      days+=`<div class="hm-day" data-calday="${d}"><div class="dl"><b class="${i===0?'y':''}">${esc(lab)}</b><small>${esc(fmtWDP.format(parse(d)))}</small></div><div class="evs">${ev.map(evLine).join('')||'<span class="mu">Niente in programma</span>'}</div></div>`}
     if(showGear()){const gl=gearOut(7);const bad=gl.filter(x=>x.c).length,empty=gl.filter(x=>!x.n&&x.p.start>=TODAY).length;
       h+=`<div class="sec">Attrezzatura in uscita <small style="font-family:var(--f-body);font-size:12px;color:var(--muted);letter-spacing:0">7 giorni${bad?` · <span class="bad">${bad} conflitti</span>`:''}${empty?` · <span class="warn">${empty} vuote</span>`:''}</small></div><div class="list">${gl.map(x=>`<div class="it" data-go="prod" data-id="${x.p.id}" style="border-left:4px solid ${pc(x.p)}"><span class="mid"><span class="t">${esc(x.p.name)}</span><span class="s">${esc(range(x.p))} · <b>${x.n} pz</b> · <span class="${x.state==='bad'?'bad':x.state==='warn'?'warn':x.lvl}">${x.c?x.c+' conflitt'+(x.c>1?'i':'o'):!x.n?'senza attrezzatura':esc(x.tag)}</span></span></span>${IC.chev}</div>`).join('')||'<div class="empty" style="padding:16px"><b>Niente in uscita</b></div>'}</div>`;}
     h+=`<div class="sec" style="display:flex;justify-content:space-between;align-items:baseline">La tua settimana<button class="lnk" data-act="myProfile">tutta →</button></div>
@@ -1599,13 +1601,25 @@ const CALDEF={tipi:[{c:'BIL',l:'Billable',d:'progetto venduto',chi:'cliente',obb
 S.calCodes=null;S.cal1=null;S.calOpen='';S.calQ='';S.calBusy=false;
 try{const c=JSON.parse(localStorage.getItem('rf-calcodes')||'null');if(c)S.calCodes=c}catch(_){}
 const calC=()=>S.calCodes||CALDEF;
-function calReset(date){S.cal1={tipo:'',lavoro:'',chi:'',spec:'',date:date||TODAY,start:'09:00',end:'10:00',allDay:false,note:''};S.calOpen='tipo';S.calQ=''}
+function calHM(m){m=Math.max(0,Math.min(23*60+59,m));return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+const calMin=s=>{const [h,m]=String(s||'0:0').split(':').map(Number);return (h||0)*60+(m||0)};
+function calReset(date,start){const st=start||'09:00';S.cal1={id:'',tipo:'',lavoro:'',chi:'',spec:'',date:date||TODAY,start:st,end:calHM(Math.min(calMin(st)+60,23*60+45)),allDay:false,note:''};S.calOpen='tipo';S.calQ=''}
+/* evento esistente → modulo: il titolo viene riletto nei suoi codici */
+function calParse(t){const p=String(t||'').split('_').map(x=>x.trim()),C=calC(),tipo=C.tipi.find(x=>x.c===p[0]);if(!tipo)return null;
+  if(tipo.c==='FOR'||tipo.c==='OOO')return p.length>1?{tipo:tipo.c,lavoro:'',chi:'',spec:p.slice(1).join(' ')}:null;
+  const l=C.lavori.find(x=>x.c===p[1]&&x.per.includes(tipo.c));if(!l)return null;
+  if(tipo.c==='VIDENS')return{tipo:tipo.c,lavoro:l.c,chi:'',spec:p.slice(2).join(' ')};
+  return{tipo:tipo.c,lavoro:l.c,chi:p[2]==='x'?'':(p[2]||''),spec:p.slice(3).join(' ')}}
+function calFromEvent(ev){const p=calParse(ev.t),all=!!ev.all;
+  S.cal1={id:ev.id,orig:ev.t,keep:!p,tipo:p?p.tipo:'',lavoro:p?p.lavoro:'',chi:p?p.chi:'',spec:p?p.spec:'',date:ev.s.slice(0,10),
+    start:all?'09:00':ev.s.slice(11,16),end:all?'10:00':ev.e.slice(11,16),allDay:all,note:ev.note||''};S.calOpen='';S.calQ=''}
 const calPz=s=>String(s||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
 function calTipo(){return calC().tipi.find(t=>t.c===S.cal1.tipo)||null}
 function calLavori(){const t=S.cal1.tipo;return calC().lavori.filter(l=>l.per.includes(t))}
 /* titolo + controlli, uguali a quelli dello script */
 function calTitle(){
   const e=S.cal1,t=calTipo(),chi=calPz(e.chi),spec=calPz(e.spec),chk=[];let parts=[],ok=true;
+  if(e.keep&&!t){const okT=e.allDay||e.end>e.start;return{title:e.orig,chk:[['Titolo originale (non nel formato del vademecum): scegli il tipo per sistemarlo',true]].concat(okT?[]:[['L’orario di fine è prima dell’inizio',false]]),ok:okT}}
   if(!t)return{title:'',chk:[['Scegli la tipologia',false]],ok:false};
   if(t.c==='FOR'||t.c==='OOO'){parts=[t.c,spec];chk.push(['Codice singolo '+t.c,true],[spec?'Descrizione presente':'Scrivi cosa (es. '+(t.c==='FOR'?'Webinar…':'Visita medica')+')',!!spec]);ok=!!spec}
   else{
@@ -1622,7 +1636,7 @@ function calTitle(){
   return{title:parts.filter(Boolean).join('_'),chk,ok};
 }
 function calTitleHTML(){
-  const {title}=calTitle();if(!title)return '<span style="opacity:.5">TIPO_LAVORO_Cliente_specifica</span>';
+  const {title}=calTitle();if(S.cal1.keep&&!S.cal1.tipo)return esc(title);if(!title)return '<span style="opacity:.5">TIPO_LAVORO_Cliente_specifica</span>';
   const p=title.split('_'),t=S.cal1.tipo,n=(t==='FOR'||t==='OOO')?1:2;
   return `<i>${esc(p.slice(0,n).join('_'))}</i>${p.length>n?'_<u>'+esc(p[n])+'</u>':''}${p.length>n+1?'_'+esc(p.slice(n+1).join('_')):''}`;
 }
@@ -1656,49 +1670,165 @@ function calFormHTML(compact){
    ${dd('tipo','Perché lo stai facendo?','1',tipoVal,compact?'':'livello 1',tipoBody)}
    ${t&&t.c!=='FOR'&&t.c!=='OOO'?dd('lav','Che lavoro?','2',lav?`<span>${esc(lav.l)} <small class="cf-code">${t.c}_${lav.c}</small></span>`:'',compact?'':'livello 2',lavBody):''}
    ${t&&t.chi?dd('chi',chiLabel,'3',e.chi?esc(e.chi):'',t.obbl?'obbligatorio':'facoltativo',chiBody):''}
-   ${t?`<label class="cf-f"><div class="cf-lab"><span><b>${t.chi?'4':(t.c==='VIDENS'?'3':'2')}</b> · ${t.c==='FOR'||t.c==='OOO'?'Cosa?':'Specifica'}</span><span>${t.c==='FOR'||t.c==='OOO'?'obbligatorio':'facoltativa'}</span></div><input class="cf-in" id="calSpec" value="${esc(e.spec)}" placeholder="${t.c==='VIDENS'?'es. Puntata 66':t.c==='OOO'?'es. Visita medica':t.c==='FOR'?'es. Webinar programmi AI':'es. Montaggio versione 30″'}" autocomplete="off"></label>
-   <div class="cf-when"><label><span class="cf-lab"><span>Giorno</span></span><input class="cf-in" type="date" id="calDate" value="${esc(e.date)}"></label>${e.allDay?'':`<label><span class="cf-lab"><span>Dalle</span></span><input class="cf-in" type="time" id="calStart" value="${esc(e.start)}" step="900"></label><label><span class="cf-lab"><span>Alle</span></span><input class="cf-in" type="time" id="calEnd" value="${esc(e.end)}" step="900"></label>`}</div>
-   <label class="cf-chk"><input type="checkbox" id="calAll" ${e.allDay?'checked':''}> Tutto il giorno</label>`:''}
+   ${t?`<label class="cf-f"><div class="cf-lab"><span><b>${t.chi?'4':(t.c==='VIDENS'?'3':'2')}</b> · ${t.c==='FOR'||t.c==='OOO'?'Cosa?':'Specifica'}</span><span>${t.c==='FOR'||t.c==='OOO'?'obbligatorio':'facoltativa'}</span></div><input class="cf-in" id="calSpec" value="${esc(e.spec)}" placeholder="${t.c==='VIDENS'?'es. Puntata 66':t.c==='OOO'?'es. Visita medica':t.c==='FOR'?'es. Webinar programmi AI':'es. Montaggio versione 30″'}" autocomplete="off"></label>`:''}
+   ${t||e.keep?`<div class="cf-when"><label><span class="cf-lab"><span>Giorno</span></span><input class="cf-in" type="date" id="calDate" value="${esc(e.date)}"></label>${e.allDay?'':`<label><span class="cf-lab"><span>Dalle</span></span><input class="cf-in" type="time" id="calStart" value="${esc(e.start)}" step="900"></label><label><span class="cf-lab"><span>Alle</span></span><input class="cf-in" type="time" id="calEnd" value="${esc(e.end)}" step="900"></label>`}</div>
+   <label class="cf-chk"><input type="checkbox" id="calAll" ${e.allDay?'checked':''}> Tutto il giorno</label>
+   ${compact&&!e.id?'':`<label class="cf-f"><div class="cf-lab"><span>Note</span><span>facoltative</span></div><textarea class="cf-in" id="calNote" rows="2" placeholder="Dettagli, link, indirizzo…">${esc(e.note||'')}</textarea></label>`}`:''}
    ${compact?'':`<div class="cf-checks">${chk.map(c=>`<span class="${c[1]?'cf-ok':'cf-no'}">${c[1]?'✓':'•'} ${esc(c[0])}</span>`).join('')}</div>`}
   </div>`;
 }
 /* eventi del modulo: dopo ogni modifica si richiama redraw() */
 function calHandleClick(t,redraw){
   const o=t.closest('[data-calopen]');if(o){S.calOpen=S.calOpen===o.dataset.calopen?'':o.dataset.calopen;S.calQ='';redraw();if(S.calOpen==='chi')setTimeout(()=>{const q=document.getElementById('calQ');q&&q.focus()},30);return true}
-  const ti=t.closest('[data-caltipo]');if(ti){const v=ti.dataset.caltipo;if(S.cal1.tipo!==v){S.cal1.tipo=v;S.cal1.chi='';if(!calLavori().some(l=>l.c===S.cal1.lavoro))S.cal1.lavoro=''}
+  const ti=t.closest('[data-caltipo]');if(ti){const v=ti.dataset.caltipo;S.cal1.keep=false;if(S.cal1.tipo!==v){S.cal1.tipo=v;S.cal1.chi='';if(!calLavori().some(l=>l.c===S.cal1.lavoro))S.cal1.lavoro=''}
     S.calOpen=(v==='FOR'||v==='OOO')?'':(S.cal1.lavoro?(calTipo().chi&&!S.cal1.chi?'chi':''):'lav');redraw();if(!S.calOpen)setTimeout(()=>{const s=document.getElementById('calSpec');s&&s.focus()},30);return true}
   const lv=t.closest('[data-callav]');if(lv){S.cal1.lavoro=lv.dataset.callav;S.calOpen=calTipo().chi&&!S.cal1.chi?'chi':'';S.calQ='';redraw();return true}
   const ch=t.closest('[data-calchi]');if(ch){S.cal1.chi=ch.dataset.calchi;S.calOpen='';S.calQ='';redraw();setTimeout(()=>{const s=document.getElementById('calSpec');s&&s.focus()},30);return true}
-  const rc=t.closest('[data-calrec]');if(rc){const r=(calC().recenti||[])[+rc.dataset.calrec];if(r){Object.assign(S.cal1,{tipo:r.tipo,lavoro:r.lavoro||'',chi:r.chi||''});S.calOpen=''}redraw();return true}
+  const rc=t.closest('[data-calrec]');if(rc){const r=(calC().recenti||[])[+rc.dataset.calrec];if(r){Object.assign(S.cal1,{keep:false,tipo:r.tipo,lavoro:r.lavoro||'',chi:r.chi||''});S.calOpen=''}redraw();return true}
   return false;
 }
 function calHandleInput(t,redrawPreview,redraw){
   if(t.id==='calQ'){S.calQ=t.value;redraw(true);return true}
-  const m={calSpec:'spec',calDate:'date',calStart:'start',calEnd:'end'}[t.id];
+  const m={calSpec:'spec',calDate:'date',calStart:'start',calEnd:'end',calNote:'note'}[t.id];
   if(m){S.cal1[m]=t.value;if(m==='start'&&S.cal1.end<=t.value){const [h,mm]=t.value.split(':').map(Number);S.cal1.end=String(Math.min(23,h+1)).padStart(2,'0')+':'+String(mm).padStart(2,'0');const en=document.getElementById('calEnd');if(en)en.value=S.cal1.end}redrawPreview();return true}
   if(t.id==='calAll'){S.cal1.allDay=t.checked;redraw();return true}
   return false;
 }
-function calPayload(){const e=S.cal1;return JSON.stringify({tipo:e.tipo,lavoro:e.lavoro,chi:calPz(e.chi),spec:calPz(e.spec),date:e.date,start:e.start,end:e.end,allDay:e.allDay,note:e.note})}
+function calPayload(){const e=S.cal1;return JSON.stringify({id:e.id||'',keepTitle:!!(e.keep&&!e.tipo),tipo:e.tipo,lavoro:e.lavoro,chi:calPz(e.chi),spec:calPz(e.spec),date:e.date,start:e.start,end:e.end,allDay:e.allDay,note:e.note})}
 
-/* Nuovo evento (telefono) */
-SHEETS.calNew=()=>`<h3>Nuovo evento</h3><div class="sub">Si salva nel tuo Google Calendar, con il codice del vademecum</div><div id="calBox">${calFormHTML(true)}</div>
-  <button class="btn primary" style="width:100%;margin-top:16px;min-height:52px" data-act="calSave" ${S.calBusy?'disabled':''}>${S.calBusy?'Salvo…':'Aggiungi al calendario'}</button>`;
+/* ---------- Giornata: vista verticale (comune computer/telefono) ---------- */
+const calJ=x=>typeof x==='string'?JSON.parse(x):x;
+S.dayCache={};S.dayLoading={};S.dayReg=[];
+function calDayLoad(d,force,done){
+  if(!force&&S.dayCache[d])return;if(S.dayLoading[d])return;S.dayLoading[d]=1;
+  api('getMyDay',d).then(x=>{S.dayCache[d]=calJ(x)}).catch(e=>{S.dayCache[d]={date:d,ok:false,why:e&&e.message||'Non riesco a leggere il calendario',events:[]}})
+   .finally(()=>{delete S.dayLoading[d];done&&done()});
+}
+function calDayItems(d){
+  const data=S.dayCache[d],out=[];
+  for(const e of (data&&data.events)||[]){
+    const s=e.s.slice(0,10),en=e.e.slice(0,10),multi=s!==en;
+    out.push({t:e.t,all:!!e.all,a:s<d?'00:00':e.s.slice(11,16),b:en>d?'23:59':e.e.slice(11,16),kind:'cal',loc:e.loc,ev:e,
+      edit:e.edit&&!multi,why:multi?'Evento su più giorni: modificalo da Google Calendar':e.why||''});
+  }
+  if(typeof dayEvents==='function')for(const w of dayEvents(d,'work')){
+    if(w.src==='')continue;                       // eventi tuoi già presenti sopra
+    out.push({t:w.t,all:!w.a,a:w.a,b:w.b||(w.a?calHM(calMin(w.a)+60):''),kind:w.kind,prod:w.prod||'',edit:false,
+      why:w.src==='post'?'Fase di progetto: si modifica in Progetti':w.src?'Produzione: si modifica nella pagina Produzioni':'Dal foglio Flussi (sola lettura)'});
+  }
+  return out;
+}
+function calCols(list){
+  const L=list.map(x=>({...x,m0:calMin(x.a),m1:Math.max(calMin(x.a)+20,calMin(x.b))})).sort((x,y)=>x.m0-y.m0||y.m1-x.m1);
+  const res=[];let g=[],gEnd=-1;
+  const flush=()=>{const cols=[];g.forEach(x=>{let c=cols.findIndex(e=>e<=x.m0);if(c<0){c=cols.length;cols.push(0)}cols[c]=x.m1;x.col=c});g.forEach(x=>x.ncol=cols.length);res.push(...g);g=[]};
+  for(const x of L){if(g.length&&x.m0>=gEnd){flush();gEnd=-1}g.push(x);gEnd=Math.max(gEnd,x.m1)}
+  if(g.length)flush();return res;
+}
+const calEvAttr=x=>{S.dayReg.push(x);return `data-calev="${S.dayReg.length-1}"`};
+function calDayHTML(d,HH){
+  S.dayReg=[];const data=S.dayCache[d],it=calDayItems(d),allD=it.filter(x=>x.all),timed=calCols(it.filter(x=>!x.all&&x.a));
+  let h0=7,h1=21;timed.forEach(x=>{h0=Math.min(h0,Math.floor(x.m0/60));h1=Math.max(h1,Math.ceil(x.m1/60))});h1=Math.min(24,h1);
+  let rows='';for(let h=h0;h<h1;h++)rows+=`<div class="cd-hr" style="top:${(h-h0)*HH}px;height:${HH}px"><span>${String(h).padStart(2,'0')}:00</span></div>`;
+  const blk=x=>{const top=(x.m0-h0*60)/60*HH,ht=Math.max(24,(x.m1-x.m0)/60*HH-2),w=100/x.ncol;
+    return `<button type="button" class="cd-ev cdk-${x.kind} ${x.edit?'':'ro'}" style="top:${top}px;height:${ht}px;left:calc(${x.col*w}% + 2px);width:calc(${w}% - 4px)" ${calEvAttr(x)}><b>${esc(x.t)}</b><small>${esc(x.a)}–${esc(x.b==='23:59'?'…':x.b)}${x.loc?' · '+esc(x.loc):''}${x.edit?'':' · 🔒'}</small></button>`};
+  let now='';if(d===TODAY){const n=new Date(),m=n.getHours()*60+n.getMinutes();if(m>=h0*60&&m<=h1*60)now=`<div class="cd-now" style="top:${(m-h0*60)/60*HH}px"></div>`}
+  const head=!data?'<div class="cd-msg">Carico il tuo calendario…</div>':!data.ok?`<div class="cd-msg warn">${esc(data.why||'Calendario non visibile')}</div>`:'';
+  return `${head}<div class="cd-all"><span class="cd-al">Tutto il giorno</span>${allD.map(x=>`<button type="button" class="cd-chip cdk-${x.kind} ${x.edit?'':'ro'}" ${calEvAttr(x)}>${esc(x.t)}</button>`).join('')||'<span class="cd-none">—</span>'}</div>
+   <div class="cd-grid" data-calgrid="${d}" data-h0="${h0}" data-hh="${HH}" style="height:${(h1-h0)*HH}px">${rows}${now}<div class="cd-evs">${timed.map(blk).join('')}</div></div>`;
+}
+/* orario dal punto toccato (a mezz'ora) */
+function calSlotTime(grid,y){const r=grid.getBoundingClientRect(),h0=+grid.dataset.h0,HH=+grid.dataset.hh;return calHM(h0*60+Math.floor((y-r.top)/HH*2)*30)}
+/* riquadro grande in Home */
+const CAL_PLUS='<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg>';
+function calCardHTML(){const rec=(calC().recenti||[]).filter(r=>calC().tipi.some(x=>x.c===r.tipo)).slice(0,3);
+  return `<div class="cal-card"><button type="button" class="cal-card-b" data-calnewbig>${CAL_PLUS}<span><b>Nuovo evento</b><small>Compila il tuo Google Calendar con il codice giusto</small></span></button>
+  ${rec.length?`<div class="cal-card-r"><span>Rifai:</span>${rec.map((r,i)=>`<button type="button" data-calrecnew="${i}"><b class="cf-code">${esc(r.tipo+(r.lavoro?'_'+r.lavoro:''))}</b>${r.chi?' · '+esc(r.chi):''}</button>`).join('')}</div>`:''}
+  <button type="button" class="cal-card-d" data-calday="">La mia giornata →</button></div>`}
+function calNewFromRecent(i){const r=(calC().recenti||[])[i];calReset();if(r){Object.assign(S.cal1,{tipo:r.tipo,lavoro:r.lavoro||'',chi:r.chi||''});S.calOpen=''}}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.cal-card{border:2px solid var(--brand);background:color-mix(in srgb,var(--brand) 7%,var(--surface));padding:12px;display:flex;flex-direction:column;gap:10px}
+.cal-card-b{display:flex;align-items:center;gap:14px;width:100%;background:var(--brand);color:#000;border:0;padding:16px;cursor:pointer;text-align:left;font:inherit}
+.cal-card-b svg{flex:none}.cal-card-b b{display:block;font-family:var(--f-display);font-weight:400;font-size:30px;letter-spacing:.04em;line-height:1;text-transform:uppercase}
+.cal-card-b small{display:block;font-size:12.5px;margin-top:4px;color:#000;opacity:.75}
+.cal-card-r{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)}
+.cal-card-r button{border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 10px;font:inherit;font-size:13px;cursor:pointer}
+.cal-card-d{align-self:flex-start;border:0;background:transparent;color:var(--fg);font:inherit;font-weight:600;font-size:14px;cursor:pointer;padding:2px 0;text-decoration:underline;text-decoration-color:var(--brand);text-underline-offset:4px}
+.cd-all{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
+.cd-al{font-size:11.5px;color:var(--muted);width:100%;text-transform:uppercase;letter-spacing:.05em}.cd-none{color:var(--muted)}
+.cd-chip{border:0;border-left:4px solid #4cc6a6;background:var(--bg);color:var(--fg);padding:7px 10px;font:inherit;font-size:13px;cursor:pointer;text-align:left;max-width:100%}
+.cd-grid{position:relative;cursor:copy;margin-top:10px}
+.cd-hr{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
+.cd-hr span{position:absolute;left:8px;top:3px;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--muted)}
+.cd-evs{position:absolute;top:0;bottom:0;left:56px;right:6px;pointer-events:none}
+.cd-ev{position:absolute;pointer-events:auto;border:0;border-left:4px solid #4cc6a6;background:color-mix(in srgb,#4cc6a6 24%,var(--surface));color:var(--fg);padding:3px 8px;text-align:left;overflow:hidden;cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:1px;align-items:stretch;justify-content:flex-start}
+.cd-ev b{font-size:13px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cd-ev small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd-ev.cdk-set{border-left-color:var(--brand);background:color-mix(in srgb,var(--brand) 24%,var(--surface))}.cd-chip.cdk-set{border-left-color:var(--brand)}
+.cd-ev.cdk-post{border-left-color:#7d95ff;background:color-mix(in srgb,#7d95ff 24%,var(--surface))}.cd-chip.cdk-post{border-left-color:#7d95ff}
+.cd-ev.cdk-altro{border-left-color:#8a8a86;background:var(--sunk)}.cd-chip.cdk-altro{border-left-color:#8a8a86}
+.cd-ev.ro,.cd-chip.ro{border-left-style:dashed}
+.cd-ev.sel,.cd-chip.sel{outline:2px solid var(--brand);outline-offset:1px}
+.cd-now{position:absolute;left:48px;right:0;height:2px;background:var(--bad);z-index:2;pointer-events:none}.cd-now::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--bad)}
+.cd-msg{padding:10px 12px;font-size:13px;color:var(--muted)}.cd-msg.warn{color:var(--warn)}
+.cf textarea.cf-in{min-height:60px;resize:vertical;font:inherit}
+</style>`);
+
+/* Nuovo / modifica evento (telefono) */
+SHEETS.calNew=()=>{const ed=!!S.cal1.id;return `<h3>${ed?'Modifica evento':'Nuovo evento'}</h3><div class="sub">${ed?'Nel tuo Google Calendar':'Si salva nel tuo Google Calendar, con il codice del vademecum'}</div><div id="calBox">${calFormHTML(true)}</div>
+  <button class="btn primary" style="width:100%;margin-top:16px;min-height:52px" data-act="calSave" ${S.calBusy?'disabled':''}>${S.calBusy?'Salvo…':ed?'Salva modifiche':'Aggiungi al calendario'}</button>
+  ${ed?'<div class="row-btns"><button class="btn danger" data-act="calDel">Elimina evento</button></div>':''}`};
+SHEETS.calInfo=sh=>{const x=sh.x||{};return `<h3>${esc(x.t||'')}</h3><div class="sub">${x.all?'Tutto il giorno':esc((x.a||'')+'–'+(x.b||''))}${x.loc?' · '+esc(x.loc):''}</div>
+  <div class="note" style="margin:0 0 12px"><span class="tx">🔒 ${esc(x.why||'Sola lettura')}</span></div>
+  ${x.prod?`<button class="btn wide" data-go="prod" data-id="${esc(x.prod)}">Apri produzione</button>`:''}`};
 function calRedraw(keep){const b=document.getElementById('calBox');if(!b)return;b.innerHTML=calFormHTML(true);
   if(keep){const q=document.getElementById('calQ');if(q){q.focus();const n=q.value.length;q.setSelectionRange(n,n)}}}
 function calRedrawPv(){const b=document.querySelector('#calBox .cf-pv');if(!b)return;const d=document.createElement('div');d.innerHTML=calFormHTML(true);b.innerHTML=d.querySelector('.cf-pv').innerHTML}
-function calLoadCodes(){api('getCalCodes').then(c=>{if(typeof c==='string')c=JSON.parse(c);if(c&&c.tipi){S.calCodes=c;try{localStorage.setItem('rf-calcodes',JSON.stringify(c))}catch(_){}if(R().sheet&&R().sheet.t==='calNew')calRedraw()}}).catch(()=>{})}
+function calLoadCodes(){api('getCalCodes').then(c=>{c=calJ(c);if(c&&c.tipi){S.calCodes=c;try{localStorage.setItem('rf-calcodes',JSON.stringify(c))}catch(_){}
+  if(R().sheet&&R().sheet.t==='calNew')calRedraw();else if(R().v==='home'&&!R().sheet)renderBody()}}).catch(()=>{})}
+function calAfterChange(dates){dates.filter(Boolean).forEach(d=>delete S.dayCache[d]);S.dayScrolled=null;
+  if(R().v==='day'){const d=R().id||TODAY;calDayLoad(d,true,()=>{if(R().v==='day')renderBody()});renderBody()}
+  if(typeof loadHome==='function')setTimeout(()=>loadHome(true),600)}
 Object.assign(ACT,{
-  calNew:()=>{calReset();openSheet({t:'calNew'});calLoadCodes()},
+  calNew:()=>{calReset();S.calD0='';openSheet({t:'calNew'});calLoadCodes()},
   calSave:b=>{const r=calTitle();if(!r.ok){snack((r.chk.find(c=>!c[1])||['Completa i campi'])[0]);return}
-    S.calBusy=true;b.disabled=true;b.textContent='Salvo…';
-    api('addMyEvent',calPayload()).then(x=>{if(typeof x==='string')x=JSON.parse(x);S.calBusy=false;closeSheet();snack('Aggiunto in calendario: '+(x&&x.title||r.title));
-      if(typeof loadHome==='function')setTimeout(()=>loadHome(true),600)})
-     .catch(err=>{S.calBusy=false;b.disabled=false;b.textContent='Aggiungi al calendario';snack(err&&err.message?err.message:'Non salvato, riprova')})}
+    const ed=!!S.cal1.id,dates=[S.cal1.date,S.calD0];S.calBusy=true;b.disabled=true;b.textContent='Salvo…';
+    api(ed?'updateMyEvent':'addMyEvent',calPayload()).then(x=>{x=calJ(x);S.calBusy=false;closeSheet();snack((ed?'Modificato: ':'Aggiunto in calendario: ')+(x&&x.title||r.title));calAfterChange(dates)})
+     .catch(err=>{S.calBusy=false;b.disabled=false;b.textContent=ed?'Salva modifiche':'Aggiungi al calendario';snack(err&&err.message?err.message:'Non salvato, riprova')})},
+  calDel:b=>{if(!b.dataset.orig)b.dataset.orig=b.textContent;armed(b,'cdel','Tocca di nuovo per eliminare',()=>{const id=S.cal1.id,dates=[S.cal1.date,S.calD0];b.disabled=true;b.textContent='Elimino…';
+    api('deleteMyEvent',id).then(x=>{x=calJ(x);closeSheet();snack('Eliminato: '+(x&&x.title||''));calAfterChange(dates)}).catch(err=>{b.disabled=false;b.textContent=b.dataset.orig;snack(err&&err.message||'Non eliminato, riprova')})})},
+  dayNav:b=>{const d=R().id||TODAY,n=+b.dataset.d;go({v:'day',id:n===0?TODAY:addD(d,n)},true)}
 });
+/* Giornata (telefono) */
+SCR.day={
+  title:r=>esc(cap(fmtWDP.format(parse(r.id||TODAY)))),
+  acts:()=>`<button class="ib" data-act="dayReload" aria-label="Aggiorna">${IC.sync}</button>`,
+  head:r=>`<div class="cd-nav"><button class="btn" data-act="dayNav" data-d="-1" aria-label="Giorno prima">‹</button><button class="btn" data-act="dayNav" data-d="0">Oggi</button><button class="btn" data-act="dayNav" data-d="1" aria-label="Giorno dopo">›</button><input type="date" id="dayPick" value="${r.id||TODAY}" aria-label="Scegli il giorno"></div><div class="cd-hint">Tocca un orario libero per aggiungere · tocca un evento per modificarlo</div>`,
+  body(r){const d=r.id||TODAY;if(!S.dayCache[d])calDayLoad(d,false,()=>{if(R().v==='day'&&(R().id||TODAY)===d)renderBody()});return `<div class="cd-wrap">${calDayHTML(d,64)}</div>`},
+  after(r){const d=r.id||TODAY;if(S.dayScrolled===d||!S.dayCache[d])return;S.dayScrolled=d;
+    setTimeout(()=>{const g=document.querySelector('[data-calgrid]');if(!g)return;const first=S.dayReg.filter(x=>!x.all&&x.a).map(x=>calMin(x.a)).sort((a,b)=>a-b)[0];
+      const nowM=new Date().getHours()*60-60,m=d===TODAY?(first!=null?Math.min(first-30,nowM):nowM):(first!=null?first-30:8*60);if(m<=(+g.dataset.h0)*60+60)return;
+      window.scrollTo(0,Math.max(0,g.getBoundingClientRect().top+window.scrollY+(m-(+g.dataset.h0)*60)/60*64-($('.bar').offsetHeight+12)))},80)}
+};
+ACT.dayReload=()=>{const d=R().id||TODAY;snack('Aggiorno…');calDayLoad(d,true,()=>{if(R().v==='day')renderBody()});loadHome(true)};
 document.addEventListener('click',e=>{if(!e.target.closest('#calBox'))return;if(calHandleClick(e.target,calRedraw)){e.preventDefault();e.stopPropagation()}},true);
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#calBox'))calHandleInput(e.target,calRedrawPv,calRedraw)});
-document.addEventListener('change',e=>{if(e.target.id==='calAll')calHandleInput(e.target,calRedrawPv,calRedraw)});
+document.addEventListener('change',e=>{if(e.target.id==='calAll')calHandleInput(e.target,calRedrawPv,calRedraw);else if(e.target.id==='dayPick'&&e.target.value)go({v:'day',id:e.target.value},true)});
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-calev]');
+  if(c){const x=S.dayReg[+c.dataset.calev];if(!x)return;
+    if(x.edit){calFromEvent(x.ev);S.calD0=x.ev.s.slice(0,10);openSheet({t:'calNew'});calLoadCodes()}
+    else openSheet({t:'calInfo',x:{t:x.t,all:x.all,a:x.a,b:x.b,loc:x.loc||'',why:x.why,prod:x.prod||''}});return}
+  const g=e.target.closest('[data-calgrid]');if(g){calReset(g.dataset.calgrid,calSlotTime(g,e.clientY));S.calD0='';openSheet({t:'calNew'});calLoadCodes();return}
+  if(e.target.closest('[data-calnewbig]')){ACT.calNew();return}
+  const rn=e.target.closest('[data-calrecnew]');if(rn){calNewFromRecent(+rn.dataset.calrecnew);S.calD0='';openSheet({t:'calNew'});return}
+  const cd=e.target.closest('[data-calday]');if(cd){go({v:'day',id:cd.dataset.calday||TODAY});return}
+});
+document.head.insertAdjacentHTML('beforeend',`<style>
+.cd-nav{display:flex;gap:6px;align-items:center}.cd-nav .btn{flex:none;height:42px;padding:0 14px}.cd-nav input{flex:1;min-width:0;height:42px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:0 10px;font-size:15px}
+.cd-hint{font-size:12px;color:var(--muted)}
+.cd-wrap{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-bottom:8px}
+.cal-home{padding:14px 16px 0}.hm-day[data-calday]{cursor:pointer}.hm-day[data-calday]:active{background:var(--sunk)}
+</style>`);
 
 function showSetup(err){
   $('#app').hidden=true;const el=$('#setup');el.hidden=false;
