@@ -1,13 +1,13 @@
 /* Magazzino – service worker.
    Pagina e config: prima la rete (così gli aggiornamenti arrivano subito), copia salvata se offline.
    Icone e font: dalla copia salvata. */
-const V = 'rf-23';
-const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
+const V = 'rf-25';
+const SHELL = ['./', './index.html', './config.js', './richieste.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('rf-') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -16,6 +16,7 @@ self.addEventListener('fetch', e => {
   const same = url.origin === location.origin;
   const font = /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname);
   if (!same && !font) return;
+  if (same && url.pathname.includes('/esterni/')) return;   // l'app esterni ha il suo service worker
   const fresh = same && (req.mode === 'navigate' || /\.(html|js|webmanifest)$/.test(url.pathname));
   e.respondWith(caches.open(V).then(async c => {
     if (fresh) {

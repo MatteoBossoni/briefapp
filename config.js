@@ -7,3 +7,7 @@ window.RF_CONFIG = {
   /* deployment computer di info@ (accesso: solo account aziendali), usato come accesso di riserva */
   LOGIN_URL: 'https://script.google.com/a/macros/ripresefirenze.it/s/AKfycbwIes9mqHHoozcdup9nCXQslTmXv-CAenaHYO18yHOsnz1xu_mOSWMpRSGFaf2GE3Uc/exec'
 };
+/* moduli aggiuntivi: si caricano dopo lo script principale (index.html non va toccato) */
+document.addEventListener('DOMContentLoaded', () => {
+  ['richieste.js'].forEach(f => { const s = document.createElement('script'); s.src = f; document.body.appendChild(s); });
+});
