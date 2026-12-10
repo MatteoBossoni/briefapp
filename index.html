@@ -1603,7 +1603,8 @@ try{const c=JSON.parse(localStorage.getItem('rf-calcodes')||'null');if(c)S.calCo
 const calC=()=>S.calCodes||CALDEF;
 function calHM(m){m=Math.max(0,Math.min(23*60+59,m));return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
 const calMin=s=>{const [h,m]=String(s||'0:0').split(':').map(Number);return (h||0)*60+(m||0)};
-function calReset(date,start){const st=start||'09:00';S.cal1={id:'',tipo:'',lavoro:'',chi:'',spec:'',date:date||TODAY,start:st,end:calHM(Math.min(calMin(st)+60,23*60+45)),allDay:false,note:''};S.calOpen='tipo';S.calQ=''}
+function calNowHM(){const n=new Date();return calHM(Math.min(23*60,n.getHours()*60+Math.floor(n.getMinutes()/15)*15))}
+function calReset(date,start){const d0=date||TODAY,st=start||(d0===TODAY?calNowHM():'09:00');S.cal1={id:'',guests:[],tipo:'',lavoro:'',chi:'',spec:'',date:d0,start:st,end:calHM(Math.min(calMin(st)+60,23*60+45)),allDay:false,note:''};S.calOpen='tipo';S.calQ=''}
 /* evento esistente → modulo: il titolo viene riletto nei suoi codici */
 function calParse(t){const p=String(t||'').split('_').map(x=>x.trim()),C=calC(),tipo=C.tipi.find(x=>x.c===p[0]);if(!tipo)return null;
   if(tipo.c==='FOR'||tipo.c==='OOO')return p.length>1?{tipo:tipo.c,lavoro:'',chi:'',spec:p.slice(1).join(' ')}:null;
@@ -1611,7 +1612,7 @@ function calParse(t){const p=String(t||'').split('_').map(x=>x.trim()),C=calC(),
   if(tipo.c==='VIDENS')return{tipo:tipo.c,lavoro:l.c,chi:'',spec:p.slice(2).join(' ')};
   return{tipo:tipo.c,lavoro:l.c,chi:p[2]==='x'?'':(p[2]||''),spec:p.slice(3).join(' ')}}
 function calFromEvent(ev){const p=calParse(ev.t),all=!!ev.all;
-  S.cal1={id:ev.id,orig:ev.t,keep:!p,tipo:p?p.tipo:'',lavoro:p?p.lavoro:'',chi:p?p.chi:'',spec:p?p.spec:'',date:ev.s.slice(0,10),
+  S.cal1={id:ev.id,guests:(ev.guests||[]).slice(),orig:ev.t,keep:!p,tipo:p?p.tipo:'',lavoro:p?p.lavoro:'',chi:p?p.chi:'',spec:p?p.spec:'',date:ev.s.slice(0,10),
     start:all?'09:00':ev.s.slice(11,16),end:all?'10:00':ev.e.slice(11,16),allDay:all,note:ev.note||''};S.calOpen='';S.calQ=''}
 const calPz=s=>String(s||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
 function calTipo(){return calC().tipi.find(t=>t.c===S.cal1.tipo)||null}
@@ -1647,6 +1648,13 @@ function calChiList(){
   if(q)l=l.filter(n=>n.toLowerCase().includes(q));
   return l.slice(0,40);
 }
+const calMail=s=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s||'').trim());
+function calPeople(){const me=String(S.me||'').toLowerCase();return (S.users||[]).filter(u=>u.email&&u.email.toLowerCase()!==me)}
+function calGuestsHTML(){const e=S.cal1,g=(e.guests||[]).map(x=>x.toLowerCase()),ppl=calPeople(),known=ppl.map(u=>u.email.toLowerCase());
+  const other=g.filter(x=>!known.includes(x));
+  return `<div class="cf-f"><div class="cf-lab"><span>Invita</span><span>${g.length?g.length+(g.length>1?' invitati':' invitato')+' · riceve l’invito':'facoltativo'}</span></div>
+   <div class="cf-ppl">${ppl.map(u=>`<button type="button" class="${g.includes(u.email.toLowerCase())?'on':''}" data-calguest="${esc(u.email)}" aria-pressed="${g.includes(u.email.toLowerCase())}">${esc(u.name)}</button>`).join('')}${other.map(x=>`<button type="button" class="on" data-calguest="${esc(x)}" aria-pressed="true">${esc(x)} ×</button>`).join('')}${ppl.length?'':'<span class="cf-ph" style="font-size:12.5px">Le persone arrivano dalla scheda Utenti (con email)</span>'}</div>
+   <div class="cf-gadd"><input class="cf-in" type="email" id="calGuest" placeholder="Altra email (anche esterna)" autocomplete="off"><button type="button" data-calguestadd>Aggiungi</button></div></div>`}
 const CAL_CHEV='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 /* il modulo (stesso markup su computer e telefono; compact = telefono) */
 function calFormHTML(compact){
@@ -1673,6 +1681,7 @@ function calFormHTML(compact){
    ${t?`<label class="cf-f"><div class="cf-lab"><span><b>${t.chi?'4':(t.c==='VIDENS'?'3':'2')}</b> · ${t.c==='FOR'||t.c==='OOO'?'Cosa?':'Specifica'}</span><span>${t.c==='FOR'||t.c==='OOO'?'obbligatorio':'facoltativa'}</span></div><input class="cf-in" id="calSpec" value="${esc(e.spec)}" placeholder="${t.c==='VIDENS'?'es. Puntata 66':t.c==='OOO'?'es. Visita medica':t.c==='FOR'?'es. Webinar programmi AI':'es. Montaggio versione 30″'}" autocomplete="off"></label>`:''}
    ${t||e.keep?`<div class="cf-when"><label><span class="cf-lab"><span>Giorno</span></span><input class="cf-in" type="date" id="calDate" value="${esc(e.date)}"></label>${e.allDay?'':`<label><span class="cf-lab"><span>Dalle</span></span><input class="cf-in" type="time" id="calStart" value="${esc(e.start)}" step="900"></label><label><span class="cf-lab"><span>Alle</span></span><input class="cf-in" type="time" id="calEnd" value="${esc(e.end)}" step="900"></label>`}</div>
    <label class="cf-chk"><input type="checkbox" id="calAll" ${e.allDay?'checked':''}> Tutto il giorno</label>
+   ${calGuestsHTML()}
    ${compact&&!e.id?'':`<label class="cf-f"><div class="cf-lab"><span>Note</span><span>facoltative</span></div><textarea class="cf-in" id="calNote" rows="2" placeholder="Dettagli, link, indirizzo…">${esc(e.note||'')}</textarea></label>`}`:''}
    ${compact?'':`<div class="cf-checks">${chk.map(c=>`<span class="${c[1]?'cf-ok':'cf-no'}">${c[1]?'✓':'•'} ${esc(c[0])}</span>`).join('')}</div>`}
   </div>`;
@@ -1684,6 +1693,9 @@ function calHandleClick(t,redraw){
     S.calOpen=(v==='FOR'||v==='OOO')?'':(S.cal1.lavoro?(calTipo().chi&&!S.cal1.chi?'chi':''):'lav');redraw();if(!S.calOpen)setTimeout(()=>{const s=document.getElementById('calSpec');s&&s.focus()},30);return true}
   const lv=t.closest('[data-callav]');if(lv){S.cal1.lavoro=lv.dataset.callav;S.calOpen=calTipo().chi&&!S.cal1.chi?'chi':'';S.calQ='';redraw();return true}
   const ch=t.closest('[data-calchi]');if(ch){S.cal1.chi=ch.dataset.calchi;S.calOpen='';S.calQ='';redraw();setTimeout(()=>{const s=document.getElementById('calSpec');s&&s.focus()},30);return true}
+  const gu=t.closest('[data-calguest]');if(gu){const m=gu.dataset.calguest.toLowerCase(),g=(S.cal1.guests||[]);S.cal1.guests=g.some(x=>x.toLowerCase()===m)?g.filter(x=>x.toLowerCase()!==m):g.concat(gu.dataset.calguest);redraw();return true}
+  if(t.closest('[data-calguestadd]')){const i=document.getElementById('calGuest'),v=i?i.value.trim():'';if(!calMail(v)){if(i)i.focus();return true}
+    if(!(S.cal1.guests||[]).some(x=>x.toLowerCase()===v.toLowerCase()))S.cal1.guests=(S.cal1.guests||[]).concat(v);redraw();return true}
   const rc=t.closest('[data-calrec]');if(rc){const r=(calC().recenti||[])[+rc.dataset.calrec];if(r){Object.assign(S.cal1,{keep:false,tipo:r.tipo,lavoro:r.lavoro||'',chi:r.chi||''});S.calOpen=''}redraw();return true}
   return false;
 }
@@ -1694,7 +1706,7 @@ function calHandleInput(t,redrawPreview,redraw){
   if(t.id==='calAll'){S.cal1.allDay=t.checked;redraw();return true}
   return false;
 }
-function calPayload(){const e=S.cal1;return JSON.stringify({id:e.id||'',keepTitle:!!(e.keep&&!e.tipo),tipo:e.tipo,lavoro:e.lavoro,chi:calPz(e.chi),spec:calPz(e.spec),date:e.date,start:e.start,end:e.end,allDay:e.allDay,note:e.note})}
+function calPayload(){const e=S.cal1;return JSON.stringify({id:e.id||'',keepTitle:!!(e.keep&&!e.tipo),guests:e.guests||[],tipo:e.tipo,lavoro:e.lavoro,chi:calPz(e.chi),spec:calPz(e.spec),date:e.date,start:e.start,end:e.end,allDay:e.allDay,note:e.note})}
 
 /* ---------- Giornata: vista verticale (comune computer/telefono) ---------- */
 const calJ=x=>typeof x==='string'?JSON.parse(x):x;
@@ -1757,7 +1769,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .cd-all{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
 .cd-al{font-size:11.5px;color:var(--muted);width:100%;text-transform:uppercase;letter-spacing:.05em}.cd-none{color:var(--muted)}
 .cd-chip{border:0;border-left:4px solid #4cc6a6;background:var(--bg);color:var(--fg);padding:7px 10px;font:inherit;font-size:13px;cursor:pointer;text-align:left;max-width:100%}
-.cd-grid{position:relative;cursor:copy;margin-top:10px}
+.cd-grid{position:relative;cursor:pointer;margin-top:10px;-webkit-tap-highlight-color:transparent}
 .cd-hr{position:absolute;left:0;right:0;border-top:1px solid var(--line)}
 .cd-hr span{position:absolute;left:8px;top:3px;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--muted)}
 .cd-evs{position:absolute;top:0;bottom:0;left:56px;right:6px;pointer-events:none}
@@ -1766,18 +1778,35 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .cd-ev.cdk-set{border-left-color:var(--brand);background:color-mix(in srgb,var(--brand) 24%,var(--surface))}.cd-chip.cdk-set{border-left-color:var(--brand)}
 .cd-ev.cdk-post{border-left-color:#7d95ff;background:color-mix(in srgb,#7d95ff 24%,var(--surface))}.cd-chip.cdk-post{border-left-color:#7d95ff}
 .cd-ev.cdk-altro{border-left-color:#8a8a86;background:var(--sunk)}.cd-chip.cdk-altro{border-left-color:#8a8a86}
-.cd-ev.ro,.cd-chip.ro{border-left-style:dashed}
-.cd-ev.sel,.cd-chip.sel{outline:2px solid var(--brand);outline-offset:1px}
+.cd-ev.ro,.cd-chip.ro{opacity:.8}
+.cd-ev.sel,.cd-chip.sel{box-shadow:0 0 0 2px var(--brand)}
 .cd-now{position:absolute;left:48px;right:0;height:2px;background:var(--bad);z-index:2;pointer-events:none}.cd-now::before{content:"";position:absolute;left:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--bad)}
 .cd-msg{padding:10px 12px;font-size:13px;color:var(--muted)}.cd-msg.warn{color:var(--warn)}
 .cf textarea.cf-in{min-height:60px;resize:vertical;font:inherit}
+.cf-ppl{display:flex;flex-wrap:wrap;gap:6px}.cf-ppl button{border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:7px 11px;font:inherit;font-size:13px;cursor:pointer}
+.cf-ppl button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.cf-gadd{display:flex;gap:6px;margin-top:8px}.cf-gadd input{flex:1;min-width:0}.cf-gadd button{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:0 14px;font:inherit;font-size:13px;cursor:pointer}
+/* angoli morbidi nel calendario */
+.cal-card{border-radius:16px}.cal-card-b{border-radius:12px}.cal-card-r button{border-radius:999px}
+.cd-ev{border-radius:10px;border-left:0!important;box-shadow:inset 4px 0 0 #4cc6a6}.cd-ev.cdk-set{box-shadow:inset 4px 0 0 var(--brand)}.cd-ev.cdk-post{box-shadow:inset 4px 0 0 #7d95ff}.cd-ev.cdk-altro{box-shadow:inset 4px 0 0 #8a8a86}
+.cd-ev.sel{box-shadow:inset 4px 0 0 var(--brand),0 0 0 2px var(--brand)}
+.cd-chip{border-radius:999px;border-left:0!important;padding:7px 12px 7px 10px;display:inline-flex;align-items:center;gap:6px}
+.cd-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:#4cc6a6;flex:none}.cd-chip.cdk-set::before{background:var(--brand)}.cd-chip.cdk-post::before{background:#7d95ff}.cd-chip.cdk-altro::before{background:#8a8a86}
+.cd-hr{border-top-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.cd-now{border-radius:2px}
+.cf .cf-dd,.cf .cf-in,.cf input.cf-in,.cf textarea.cf-in{border-radius:10px!important}
+.cf .cf-menu{border-radius:0 0 10px 10px;overflow:hidden}.cf .cf-dd.open{border-radius:10px 10px 0 0!important}
+.cf .cf-pv{border-radius:12px;border-style:solid}
+.cf .cf-rec button,.cf-ppl button,.cf-gadd button{border-radius:999px}
+.cf-gadd button{padding:0 16px}
+.cf-k{border-radius:4px}
 </style>`);
 
 /* Nuovo / modifica evento (telefono) */
 SHEETS.calNew=()=>{const ed=!!S.cal1.id;return `<h3>${ed?'Modifica evento':'Nuovo evento'}</h3><div class="sub">${ed?'Nel tuo Google Calendar':'Si salva nel tuo Google Calendar, con il codice del vademecum'}</div><div id="calBox">${calFormHTML(true)}</div>
   <button class="btn primary" style="width:100%;margin-top:16px;min-height:52px" data-act="calSave" ${S.calBusy?'disabled':''}>${S.calBusy?'Salvo…':ed?'Salva modifiche':'Aggiungi al calendario'}</button>
   ${ed?'<div class="row-btns"><button class="btn danger" data-act="calDel">Elimina evento</button></div>':''}`};
-SHEETS.calInfo=sh=>{const x=sh.x||{};return `<h3>${esc(x.t||'')}</h3><div class="sub">${x.all?'Tutto il giorno':esc((x.a||'')+'–'+(x.b||''))}${x.loc?' · '+esc(x.loc):''}</div>
+SHEETS.calInfo=sh=>{const x=sh.x||{};return `<h3 class="cd-info">${esc(x.t||'')}</h3><div class="sub">${x.all?'Tutto il giorno':esc((x.a||'')+'–'+(x.b||''))}${x.loc?' · '+esc(x.loc):''}</div>
   <div class="note" style="margin:0 0 12px"><span class="tx">🔒 ${esc(x.why||'Sola lettura')}</span></div>
   ${x.prod?`<button class="btn wide" data-go="prod" data-id="${esc(x.prod)}">Apri produzione</button>`:''}`};
 function calRedraw(keep){const b=document.getElementById('calBox');if(!b)return;b.innerHTML=calFormHTML(true);
@@ -1792,7 +1821,7 @@ Object.assign(ACT,{
   calNew:()=>{calReset();S.calD0='';openSheet({t:'calNew'});calLoadCodes()},
   calSave:b=>{const r=calTitle();if(!r.ok){snack((r.chk.find(c=>!c[1])||['Completa i campi'])[0]);return}
     const ed=!!S.cal1.id,dates=[S.cal1.date,S.calD0];S.calBusy=true;b.disabled=true;b.textContent='Salvo…';
-    api(ed?'updateMyEvent':'addMyEvent',calPayload()).then(x=>{x=calJ(x);S.calBusy=false;closeSheet();snack((ed?'Modificato: ':'Aggiunto in calendario: ')+(x&&x.title||r.title));calAfterChange(dates)})
+    api(ed?'updateMyEvent':'addMyEvent',calPayload()).then(x=>{x=calJ(x);S.calBusy=false;closeSheet();snack((ed?'Modificato: ':'Aggiunto in calendario: ')+(x&&x.title||r.title)+(x&&x.guests?' · invito a '+x.guests:''));calAfterChange(dates)})
      .catch(err=>{S.calBusy=false;b.disabled=false;b.textContent=ed?'Salva modifiche':'Aggiungi al calendario';snack(err&&err.message?err.message:'Non salvato, riprova')})},
   calDel:b=>{if(!b.dataset.orig)b.dataset.orig=b.textContent;armed(b,'cdel','Tocca di nuovo per eliminare',()=>{const id=S.cal1.id,dates=[S.cal1.date,S.calD0];b.disabled=true;b.textContent='Elimino…';
     api('deleteMyEvent',id).then(x=>{x=calJ(x);closeSheet();snack('Eliminato: '+(x&&x.title||''));calAfterChange(dates)}).catch(err=>{b.disabled=false;b.textContent=b.dataset.orig;snack(err&&err.message||'Non eliminato, riprova')})})},
@@ -1809,6 +1838,9 @@ SCR.day={
       const nowM=new Date().getHours()*60-60,m=d===TODAY?(first!=null?Math.min(first-30,nowM):nowM):(first!=null?first-30:8*60);if(m<=(+g.dataset.h0)*60+60)return;
       window.scrollTo(0,Math.max(0,g.getBoundingClientRect().top+window.scrollY+(m-(+g.dataset.h0)*60)/60*64-($('.bar').offsetHeight+12)))},80)}
 };
+/* tocco su "BriefApp" in alto a sinistra → Home */
+$('#title').addEventListener('click',()=>{if(!$('#title .mono-b'))return;if(R().v!==HOME)go({v:HOME},TOP.includes(R().v));else window.scrollTo({top:0,behavior:'smooth'})});
+new MutationObserver(()=>$('#title').classList.toggle('home-link',!!$('#title .mono-b'))).observe($('#title'),{childList:true});
 ACT.dayReload=()=>{const d=R().id||TODAY;snack('Aggiorno…');calDayLoad(d,true,()=>{if(R().v==='day')renderBody()});loadHome(true)};
 document.addEventListener('click',e=>{if(!e.target.closest('#calBox'))return;if(calHandleClick(e.target,calRedraw)){e.preventDefault();e.stopPropagation()}},true);
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#calBox'))calHandleInput(e.target,calRedrawPv,calRedraw)});
@@ -1827,7 +1859,11 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .cd-nav{display:flex;gap:6px;align-items:center}.cd-nav .btn{flex:none;height:42px;padding:0 14px}.cd-nav input{flex:1;min-width:0;height:42px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:0 10px;font-size:15px}
 .cd-hint{font-size:12px;color:var(--muted)}
 .cd-wrap{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-bottom:8px}
-.cal-home{padding:14px 16px 0}.hm-day[data-calday]{cursor:pointer}.hm-day[data-calday]:active{background:var(--sunk)}
+.cal-home{padding:14px 16px 0}
+#sheet:has(#calBox),#sheet:has(.cd-info){border-radius:22px 22px 0 0!important}
+.cd-wrap{margin:8px 12px 16px;border:1px solid var(--line)!important;border-radius:18px;overflow:hidden}
+.cd-nav .btn,.cd-nav input{border-radius:12px!important}
+#title.home-link{cursor:pointer}.hm-day[data-calday]{cursor:pointer}.hm-day[data-calday]:active{background:var(--sunk)}
 </style>`);
 
 function showSetup(err){
@@ -1898,5 +1934,6 @@ function start(){
 })();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
+<script src="richieste.js"></script>
 </body>
 </html>
