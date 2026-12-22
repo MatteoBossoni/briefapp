@@ -1671,7 +1671,7 @@ function calFormHTML(compact){
   const e=S.cal1,t=calTipo(),C=calC(),{chk,ok}=calTitle();
   const L=calLavori(),lav=L.find(x=>x.c===e.lavoro);
   const dd=(key,label,num,val,hint,body)=>`<div class="cf-f"><div class="cf-lab"><span><b>${num}</b> · ${label}</span>${hint?`<span>${hint}</span>`:''}</div>
-    <button type="button" class="cf-dd ${S.calOpen===key?'open':''}" data-calopen="${key}" aria-expanded="${S.calOpen===key}">${val||'<span class="cf-ph">Scegli…</span>'}${CAL_CHEV}</button>${S.calOpen===key?`<div class="cf-menu">${body}</div>`:''}</div>`;
+    <button type="button" class="cf-dd ${S.calOpen===key?'open':''}" data-calopen="${key}" aria-expanded="${S.calOpen===key}">${val||'<span class="cf-ph">Scegli…</span>'}${CAL_CHEV}</button>${S.calOpen===key?`<div class="cf-menu cf-menu-${key}">${body}</div>`:''}</div>`;
   const tipoVal=t?`<span><span class="cf-k">${t.c}</span> ${esc(t.l)}</span>`:'';
   const tipoBody=C.tipi.map(x=>`<button type="button" class="cf-o ${x.c===e.tipo?'on':''}" data-caltipo="${x.c}"><span><b class="cf-code">${x.c}</b> ${esc(x.l)}</span><small>${esc(x.d)}</small></button>`).join('');
   const lavBody=L.map(x=>`<button type="button" class="cf-o ${x.c===e.lavoro?'on':''}" data-callav="${x.c}"><span>${esc(x.l)}</span><small class="cf-code">${e.tipo}_${x.c}</small></button>`).join('');
@@ -1832,6 +1832,13 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .cf-tp-sep{font-family:ui-monospace,Menlo,monospace;font-size:24px;color:var(--muted)}
 .cf-tp-q{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.cf-tp-q button{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
 .cf-tp-q button.on,.cf-tp-q button:hover{border-color:var(--brand)}.cf-tp-q button.on{background:var(--brand);color:#000}
+/* niente testi tagliati */
+.cf-menu.cf-menu-tipo,.cf-menu.cf-menu-lav{max-height:none!important;overflow:visible}
+.cf-o{white-space:normal}.cf-o>span{min-width:0;flex:1;overflow-wrap:anywhere;line-height:1.3}.cf-o small{flex:none;max-width:48%;text-align:right;line-height:1.3}
+.cf-dd>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cf-lab{flex-wrap:wrap}
+.cal-card-b>span{flex:1;min-width:0}.cal-card-b b,.cal-card-b small{white-space:normal;overflow-wrap:anywhere}
+.cal-card-r button{white-space:nowrap}
 </style>`);
 
 /* Nuovo / modifica evento (telefono) */
